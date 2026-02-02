@@ -1,11 +1,16 @@
 import streamlit as st
 import base64
+import io
 from openai import OpenAI
 
 # ---------------- PAGE CONFIG ----------------
 st.set_page_config(page_title="AI Logo Designer", page_icon="🎨")
 
-client = OpenAI()
+# ---------------- API KEY ----------------
+# Put your key in .env OR Streamlit secrets OR here directly
+# client = OpenAI(api_key="YOUR_KEY")
+
+client = OpenAI(api_key=st.secrets.get("OPENAI_API_KEY", ""))
 
 # ---------------- STYLE DATA ----------------
 STYLE_MAP = {
@@ -19,6 +24,10 @@ STYLE_MAP = {
     "Tech": ("Cyan, Blue, Dark gray", "circuits, digital lines", "tech sans-serif"),
     "Creative": ("Gradient colors", "abstract shapes", "stylish modern font")
 }
+
+# ---------------- SESSION STORAGE ----------------
+if "logo_bytes" not in st.session_state:
+    st.session_state.logo_bytes = None
 
 # ---------------- UI ----------------
 st.title("🎨 AI Logo Designer")
@@ -48,31 +57,36 @@ Use {colors} colors. Include {shapes}. Typography should be {font}.
 Vector logo, centered, white background, clean modern branding.
 """
 
-    # ---- Show Concept ----
     st.subheader("📋 Logo Concept")
     st.write(f"🎨 Colors: {colors}")
     st.write(f"🔷 Shapes: {shapes}")
     st.write(f"✍ Typography: {font}")
 
-    # ---- Generate Image ----
     with st.spinner("Generating logo... 🎨"):
-        result = client.images.generate(
-            model="gpt-image-1",
-            prompt=prompt,
-            size="1024x1024"
-        )
-        img_bytes = base64.b64decode(result.data[0].b64_json)
+        try:
+            result = client.images.generate(
+                model="gpt-image-1",
+                prompt=prompt,
+                size="1024x1024"
+            )
 
-    # ---- Show Image ----
+            img_bytes = base64.b64decode(result.data[0].b64_json)
+            st.session_state.logo_bytes = img_bytes
+
+        except Exception as e:
+            st.error(f"Error: {e}")
+            st.stop()
+
+# ---------------- SHOW RESULT ----------------
+if st.session_state.logo_bytes:
     st.subheader("🖼 Logo Preview")
-    st.image(img_bytes, use_container_width=True)
+    st.image(st.session_state.logo_bytes, use_container_width=True)
 
-    # ---- Download ----
     st.download_button(
         "⬇ Download Logo",
-        img_bytes,
-        "logo.png",
-        "image/png"
+        st.session_state.logo_bytes,
+        file_name="logo.png",
+        mime="image/png"
     )
 
 st.markdown("---")
